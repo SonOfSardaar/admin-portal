@@ -1,0 +1,13 @@
+{
+  "name": "AdminPortal",
+  "version": "0.1.0",
+  "description": "ESP32 tabbed administration portal with reusable Wi-Fi settings and project extensions.",
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32"],
+  "build": {
+    "extraScript": "tools/platformio_embed.py"
+  },
+  "dependencies": {
+    "bblanchon/ArduinoJson": "^7.0.0"
+  }
+}

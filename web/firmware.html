@@ -1,0 +1,13 @@
+  <section class="card wide" aria-labelledby="firmware-title">
+  <h2 id="firmware-title">Firmware update</h2>
+  <p class="hint">Choose a PlatformIO firmware.bin file. The device reboots after a successful update.</p>
+  <p id="bluetooth-status" class="hint" hidden></p>
+  <form id="update">
+    <label>Firmware file
+      <input name="firmware" type="file" accept=".bin,application/octet-stream" required>
+    </label>
+    <button type="submit">Upload firmware</button>
+  </form>
+  <p id="update-message" class="status" role="status" aria-live="polite"></p>
+  </section>
+<div class="footer"><button type="button" class="secondary" id="reboot">Reboot device</button><p id="reboot-message" class="status" role="status"></p></div>

@@ -1,0 +1,32 @@
+  <section class="card wide" aria-labelledby="wifi-title">
+    <h2 id="wifi-title">Wi-Fi networks</h2>
+    <p class="hint">Enabled networks are tried in the order shown. Adding or editing credentials tests the connection first; this page may disconnect. Check the device screen for its address.</p>
+    <form id="hostname-settings">
+      <label>Device hostname <input name="hostname" maxlength="24" pattern="[a-z0-9]+([a-z0-9\-]*[a-z0-9])?" required></label>
+      <p class="hint">On supported networks, admin mode is available at hostname.local. Changes apply after reboot.</p>
+      <button type="submit" class="secondary" disabled>Save hostname</button>
+      <p id="hostname-message" class="status" role="status"></p>
+    </form>
+    <div id="networks">Loading networks...</div>
+    <div class="wifi-editor">
+      <h3 id="editor-title">Add a network</h3>
+      <div class="form-actions"><button type="button" class="secondary" id="scan-networks">Scan nearby networks</button></div>
+      <label id="scan-label" hidden>Nearby networks <select id="scan-results"><option value="">Select a network</option></select></label>
+      <form id="settings">
+        <label>Network name <input name="ssid" required maxlength="32" autocomplete="off"></label>
+        <label>Wi-Fi password <input name="password" type="password" maxlength="63" autocomplete="new-password"></label>
+        <p id="wifi-password-hint" class="hint">Enter the password, or select an open network.</p>
+        <label class="check"><input name="open" type="checkbox"> This is an open network</label>
+        <label>IP configuration <select name="ipMode"><option value="dhcp">Automatic (DHCP)</option><option value="static">Static IP</option></select></label>
+        <div id="static-ip" hidden>
+          <label>IP address <input name="address" maxlength="15" inputmode="decimal"></label>
+          <label>Gateway <input name="gateway" maxlength="15" inputmode="decimal"></label>
+          <label>Subnet mask <input name="subnet" maxlength="15" inputmode="decimal" placeholder="255.255.255.0"></label>
+          <label>DNS server <input name="dns" maxlength="15" inputmode="decimal"></label>
+        </div>
+        <div class="form-actions"><button type="submit" disabled>Test and save</button>
+          <button type="button" class="secondary" id="cancel-edit" hidden>Cancel edit</button></div>
+      </form>
+    </div>
+    <p id="message" class="status" role="status" aria-live="polite"></p>
+  </section>
