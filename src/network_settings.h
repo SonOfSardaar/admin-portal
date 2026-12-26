@@ -12,18 +12,26 @@ class NetworkSettings : public PortalExtension {
   using Save = std::function<bool(const WifiList&)>;
   using Notify = std::function<void(const char*)>;
   using SaveHostname = std::function<bool(const char*)>;
+  using SaveApPassword = std::function<bool(const char*)>;
   NetworkSettings(WebServer& server, WifiList& wifiList, Save save,
                   std::function<bool()> blocked, Notify status, Notify progress,
                   const char* apName, unsigned long timeoutMs = 20000,
-                  SaveHostname saveHostname = nullptr)
+                  SaveHostname saveHostname = nullptr, const char* defaultApPassword = nullptr,
+                  SaveApPassword saveApPassword = nullptr, const char* savedApPassword = nullptr)
       : server(server), wifiList(wifiList), save_(save), blocked_(blocked),
         status_(status), progress_(progress), apName_(apName), timeoutMs_(timeoutMs),
-        saveHostname_(saveHostname) {}
+        saveHostname_(saveHostname),
+        apPassword_(savedApPassword ? savedApPassword :
+                    (defaultApPassword ? defaultApPassword : "")),
+        saveApPassword_(saveApPassword) {}
   bool registerWith(PortalRegistry& registry) override;
   bool busy() const { return verification != Verification::Idle || scanning_; }
   bool succeeded() const { return verificationSucceeded; }
   bool begin(const char* hostname);
   bool startFallbackAp(const char* message = "Setup access point");
+  void setSavedApPassword(const char* password) {
+    if (password) apPassword_ = password;
+  }
   void poll();
   void appendConfig(JsonDocument& doc) const;
  private:
@@ -39,6 +47,8 @@ class NetworkSettings : public PortalExtension {
   void startScan();
   void scanResult();
   void saveHostname();
+  void saveApPassword();
+  bool applyFallbackApPassword();
   WebServer& server;
   WifiList& wifiList;
   Save save_;
@@ -47,6 +57,10 @@ class NetworkSettings : public PortalExtension {
   const char* apName_;
   unsigned long timeoutMs_;
   SaveHostname saveHostname_;
+  String apPassword_;
+  SaveApPassword saveApPassword_;
+  bool apPasswordChangePending_ = false;
+  unsigned long apPasswordApplyAt_ = 0;
   String hostname_;
   bool scanning_ = false;
   unsigned long scanStarted_ = 0;

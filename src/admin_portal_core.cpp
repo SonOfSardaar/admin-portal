@@ -24,6 +24,7 @@ AdminPortal::AdminPortal(WebServer& server, const char* title, const char* descr
   registry_.addPage("/pages/admin", kAdminPage);
   registry_.addPage("/scripts/admin.js", kAdminScript);
   registry_.addRoute("/api/admin/password", HTTP_POST, [this]() { changePassword(); });
+  registry_.addRoute("/api/admin/status", HTTP_GET, [this]() { sendAdminStatus(); });
   registry_.addRoute("/api/portal/tabs", HTTP_GET, [this]() {
     JsonDocument doc;
     doc["title"] = title_;
@@ -48,7 +49,7 @@ bool AdminPortal::begin() {
     if (!registry_.addTab("admin", "Admin password", "/pages/admin", "/scripts/admin.js")) return false;
     adminTabRegistered_ = true;
   }
-  if (!registry_.valid() || !validPassword(password_) || !savePassword_) {
+  if (!registry_.valid() || (password_.length() && !validPassword(password_)) || !savePassword_) {
     Serial.println("ERROR: invalid portal registration, admin password, or password persistence callback");
     return false;
   }
@@ -75,6 +76,15 @@ void AdminPortal::changePassword() {
     password_ = password;
     sendText(server_, 200, "Password updated. Sign in with the new password.");
   }
+}
+
+void AdminPortal::sendAdminStatus() {
+  JsonDocument doc;
+  doc["passwordConfigured"] = password_.length() != 0;
+  String response;
+  serializeJson(doc, response);
+  server_.sendHeader("Cache-Control", "no-store");
+  server_.send(200, "application/json", response);
 }
 
 }  // namespace admin_portal

@@ -83,4 +83,26 @@ int main() {
   WebServer missingSaveServer;
   AdminPortal missingSave(missingSaveServer, "Title", "Description", "default-password", nullptr);
   assert(!missingSave.begin() && !missingSaveServer.started);
+
+  WebServer openServer;
+  String provisionedPassword;
+  AdminPortal openPortal(openServer, "Title", "Description", nullptr,
+                         [&](const char* password) {
+                           provisionedPassword = password;
+                           return true;
+                         });
+  assert(openPortal.begin());
+  int openRequests = 0;
+  assert(openPortal.registry().addRoute("/open", HTTP_POST, [&]() { ++openRequests; },
+                                        [&]() { ++uploads; }));
+  openServer.routes.at({"/open", HTTP_POST}).handler();
+  openServer.routes.at({"/open", HTTP_POST}).upload();
+  assert(openRequests == 1 && uploads == 2);
+  openServer.arguments["currentPassword"] = "";
+  openServer.arguments["newPassword"] = "provisioned";
+  openServer.arguments["confirmPassword"] = "provisioned";
+  openServer.routes.at({"/api/admin/password", HTTP_POST}).handler();
+  assert(openServer.status == 200 && provisionedPassword == "provisioned");
+  openServer.routes.at({"/open", HTTP_POST}).handler();
+  assert(openServer.status == 401 && openRequests == 1);
 }

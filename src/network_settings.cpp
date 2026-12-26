@@ -39,6 +39,14 @@ bool validHostname(const String& name) {
   }
   return true;
 }
+
+bool validApPassword(const String& password) {
+  if (!password.length()) return true;
+  if (password.length() < 8 || password.length() > 63) return false;
+  for (size_t i = 0; i < password.length(); ++i)
+    if (password[i] < 32 || password[i] > 126) return false;
+  return true;
+}
 }
 
 bool connectSavedNetworks(const WifiList& list, unsigned long timeoutMs) {
@@ -67,7 +75,8 @@ bool connectSavedNetworks(const WifiList& list, unsigned long timeoutMs) {
 
 bool NetworkSettings::begin(const char* hostname) {
   if (!validWifiList(wifiList) || !save_ || !blocked_ || !status_ || !progress_ ||
-      !hostname || !validHostname(hostname) || !apName_ || !*apName_) {
+      !hostname || !validHostname(hostname) || !apName_ || !*apName_ ||
+      !validApPassword(apPassword_)) {
     Serial.println("ERROR: invalid network settings dependencies or Wi-Fi list");
     return false;
   }
@@ -108,12 +117,21 @@ bool NetworkSettings::registerWith(PortalRegistry& registry) {
       registry.addRoute("/api/networks/scan", HTTP_POST, [this]() { startScan(); }) &&
       registry.addRoute("/api/networks/scan", HTTP_GET, [this]() { scanResult(); }) &&
       registry.addRoute("/api/hostname", HTTP_POST, [this]() { saveHostname(); }) &&
+      registry.addRoute("/api/ap-password", HTTP_POST, [this]() { saveApPassword(); }) &&
       registry.addRoute("/status", HTTP_GET, [this]() {
         adminText(verification != Verification::Idle ? 202 : succeeded() ? 200 : 409, verificationMessage);
       });
 }
 
 void NetworkSettings::poll() {
+  if (apPasswordChangePending_ &&
+      static_cast<long>(millis() - apPasswordApplyAt_) >= 0) {
+    apPasswordChangePending_ = false;
+    if (!applyFallbackApPassword()) {
+      Serial.println("ERROR: could not apply saved access point password");
+      progress_("Could not apply access point password; restart the device to retry");
+    }
+  }
   if (scanning_ && millis() - scanStarted_ >= 30000) {
     WiFi.scanComplete();
     WiFi.scanDelete();
@@ -217,16 +235,63 @@ void NetworkSettings::appendConfig(JsonDocument& doc) const {
   doc["maxNetworks"] = kMaxWifiNetworks;
   doc["hostname"] = hostname_;
   doc["hostnameEditable"] = static_cast<bool>(saveHostname_);
+  doc["apPasswordEditable"] = static_cast<bool>(saveApPassword_);
 }
 
 bool NetworkSettings::startFallbackAp(const char* message) {
-  if (!WiFi.mode(WIFI_AP_STA) || !WiFi.softAP(apName_)) {
+  const bool started = WiFi.mode(WIFI_AP_STA) &&
+      (apPassword_.length() ? WiFi.softAP(apName_, apPassword_.c_str()) : WiFi.softAP(apName_));
+  if (!started) {
     Serial.println("ERROR: could not start fallback access point");
     progress_("Could not start access point");
     return false;
   }
   apActive = true;
   status_(message);
+  return true;
+}
+
+void NetworkSettings::saveApPassword() {
+  if (!saveApPassword_) {
+    adminText(404, "Access point password changes are not enabled.");
+    return;
+  }
+  if (busy() || blocked_()) {
+    adminText(409, "Another operation is in progress.");
+    return;
+  }
+  const String password = server.arg("newPassword");
+  if (!server.hasArg("newPassword") || !validApPassword(password)) {
+    adminText(400, "Access point password must be empty or 8-63 printable ASCII characters.");
+    return;
+  }
+  if (password != server.arg("confirmPassword")) {
+    adminText(400, "Access point passwords do not match.");
+    return;
+  }
+  if (!saveApPassword_(password.c_str())) {
+    Serial.println("ERROR: could not save access point password");
+    adminText(500, "Could not save access point password.");
+    return;
+  }
+  apPassword_ = password;
+  if (apActive) {
+    apPasswordChangePending_ = true;
+    apPasswordApplyAt_ = millis() + 1500;
+    adminText(200, password.length()
+        ? "Access point password saved. The access point will restart shortly; reconnect with the new password."
+        : "Access point password removed. The access point will restart shortly and become open.");
+  } else {
+    adminText(200, "Access point password saved. It will apply the next time the setup access point starts.");
+  }
+}
+
+bool NetworkSettings::applyFallbackApPassword() {
+  if (!apActive) return true;
+  const bool applied = apPassword_.length()
+      ? WiFi.softAP(apName_, apPassword_.c_str())
+      : WiFi.softAP(apName_);
+  if (!applied) return false;
   return true;
 }
 

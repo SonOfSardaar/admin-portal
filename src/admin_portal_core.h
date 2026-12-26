@@ -26,7 +26,7 @@ class PortalRegistry {
       if (!authenticate()) return;
       handler();
     }, upload ? WebServer::THandlerFunction([this, upload]() {
-      if (server_.authenticate("admin", password_.c_str())) upload();
+      if (authenticate()) upload();
     }) : nullptr);
     return true;
   }
@@ -40,6 +40,7 @@ class PortalRegistry {
   bool valid() const { return catalog_.valid(); }
   const std::vector<Tab>& tabs() const { return catalog_.tabs(); }
   bool authenticate() {
+    if (!password_.length()) return true;
     if (server_.authenticate("admin", password_.c_str())) return true;
     server_.requestAuthentication(BASIC_AUTH, "AdminPortal");
     return false;
@@ -74,6 +75,7 @@ class AdminPortal {
 
  private:
   void changePassword();
+  void sendAdminStatus();
   WebServer& server_;
   String password_;
   PortalRegistry registry_;

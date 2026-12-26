@@ -22,7 +22,9 @@ the library. PlatformIO runs the library's asset script automatically; no
 filesystem upload or project-level extra script is needed.
 
 Existing consumers must update the `AdminPortal` constructor to provide the
-default password and password persistence callback before the portal can start.
+optional default password and password persistence callback before the portal
+can start. Pass `nullptr` for the default to leave HTTP authentication open
+until an admin password is set in the portal.
 
 A network-only consumer can use:
 
@@ -44,7 +46,13 @@ admin_portal::NetworkSettings networkSettings(
     []() { return false; },  // No competing operation in this consumer.
     [](const char* text) { Serial.println(text); },
     [](const char* text) { Serial.println(text); },
-    "Device-Setup");
+    "Device-Setup", 20000, nullptr, nullptr,
+    [](const char* password) {
+      if (!password[0]) {
+        return !storage.isKey("apPass") || storage.remove("apPass");
+      }
+      return storage.putString("apPass", password) == strlen(password);
+    });
 bool ready = false;
 
 void setup() {
@@ -69,6 +77,16 @@ void setup() {
     }
     savedPasswordPtr = savedPassword;
   }
+  char savedApPassword[64];
+  const char* savedApPasswordPtr = nullptr;
+  if (storage.isKey("apPass")) {
+    if (!storage.getString("apPass", savedApPassword, sizeof(savedApPassword))) {
+      Serial.println("ERROR: could not read saved access point password");
+      return;
+    }
+    savedApPasswordPtr = savedApPassword;
+  }
+  networkSettings.setSavedApPassword(savedApPasswordPtr);
   portal.reset(new admin_portal::AdminPortal(
       server, "Device settings", "Manage Wi-Fi", DEVICE_ADMIN_PASSWORD,
       [](const char* password) {
@@ -90,16 +108,27 @@ void loop() {
 
 Keep the server, portal, network list, network extension and any captured
 handler dependencies alive while serving requests. Title, description and AP
-name strings must also remain alive. The password is copied by the constructor.
-Supply a unique default password for each device through a secure provisioning
-mechanism, not a shared password committed to source control. Load a previously
-saved password and pass it as the final constructor argument; pass `nullptr`
-only when no password has been saved. A read error must stop setup rather than
-fall back to the default. The password persistence callback must return true
+name strings must also remain alive. Passwords are copied by their constructors.
+If you provide a default admin password, provision a unique value for each
+device through a secure mechanism, not a shared password committed to source
+control. With no default or saved password, HTTP access remains open until the
+user sets one in the portal. Load a previously saved admin password and pass it
+as the final constructor argument; pass `nullptr` only when no password has
+been saved. A read error must stop setup rather than fall back to the default.
+The password persistence callback must return true
 only after saving the replacement durably; a failure leaves the old password
 active. Passwords must be 8–64 printable ASCII characters. Invalid passwords or
 a missing callback cause `portal.begin()` to fail. The user can change the
 password in the Admin password tab; the username is always `admin`.
+
+The setup access point is open if its password is not supplied. To let users
+set an AP password in the portal, provide a password-save callback to
+`NetworkSettings` and load any previously saved value on startup. A blank saved
+or default AP password means open; AP passwords must otherwise be 8–63
+printable ASCII characters. Changing the password while connected to the setup
+AP reconfigures it after the response is sent, so the browser must reconnect.
+If the library cannot apply a saved AP password immediately, it reports the
+error and retries the saved value the next time it starts the setup AP.
 
 The network persistence callback must return true
 only after durable storage succeeds; the module then updates the in-memory list.
@@ -190,24 +219,29 @@ the tab again. Tab order follows registration order.
 
 IDs allow lowercase letters, digits and hyphens. Tabs need registered GET
 routes for both page and script. Duplicate tab IDs or overlapping routes
-invalidate registration; check every `add` return value. The core reserves `/`, `/portal.css`, `/portal.js`, `/api/portal/tabs`,
-`/pages/admin`, `/scripts/admin.js`, `/api/admin/password` and tab ID `admin`.
+invalidate registration; check every `add` return value. The core reserves `/`,
+`/portal.css`, `/portal.js`, `/api/portal/tabs`, `/pages/admin`,
+`/scripts/admin.js`, `/api/admin/password`, `/api/admin/status` and tab ID
+`admin`.
 
 Base network routes are `/pages/networks`, `/scripts/networks.js`,
 `GET /api/networks`, `POST /save`, `POST /wifi`, `GET /status`,
-`POST /api/hostname`, and `POST`/`GET /api/networks/scan`.
+`POST /api/hostname`, `POST /api/ap-password`, and `/api/networks/scan`
+(`POST` and `GET`).
 The manifest at `/api/portal/tabs` supplies title, description and each tab's
 `id`, `title`, `page` and `script`.
 
 ## Security
 
-The portal uses HTTP Basic authentication for all routes registered through
-`PortalRegistry`, including firmware upload callbacks. Routes registered
-directly on `WebServer` are not protected by the portal. HTTP does not encrypt
-credentials or settings, and Basic authentication does not protect against
-cross-site request forgery. Run only in explicit admin mode on a trusted,
-isolated network; do not expose the portal to the internet. Admin and Wi-Fi
-passwords are stored by the consumer's persistence callbacks: protect storage
+When an HTTP admin password is configured, the portal uses HTTP Basic
+authentication for routes registered through `PortalRegistry`, including
+firmware upload callbacks. With no configured password, those routes are open
+so the owner can provision a password. Routes registered directly on
+`WebServer` are not protected by the portal. HTTP does not encrypt credentials
+or settings, and Basic authentication does not protect against cross-site
+request forgery. Run only in explicit admin mode on a trusted, isolated
+network; do not expose the portal to the internet. Admin and Wi-Fi passwords
+are stored by the consumer's persistence callbacks: protect storage
 appropriately, do not log secrets, and protect any default password used for
 provisioning. Project extensions may grant additional capabilities, including
 firmware upload.
