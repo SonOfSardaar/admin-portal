@@ -21,16 +21,21 @@ Replace the example URL and tag after publishing; this project does not publish
 the library. PlatformIO runs the library's asset script automatically; no
 filesystem upload or project-level extra script is needed.
 
+Existing consumers must update the `AdminPortal` constructor to provide the
+default password and password persistence callback before the portal can start.
+
 A network-only consumer can use:
 
 ```cpp
+#include <memory>
 #include <Preferences.h>
 #include <network_settings.h>
+#include "device_secrets.h"  // Defines a unique DEVICE_ADMIN_PASSWORD.
 
 WebServer server(80);
 Preferences storage;
 WifiList networks;
-admin_portal::AdminPortal portal(server, "Device settings", "Manage Wi-Fi");
+std::unique_ptr<admin_portal::AdminPortal> portal;
 admin_portal::NetworkSettings networkSettings(
     server, networks,
     [](const WifiList& updated) {
@@ -55,14 +60,28 @@ void setup() {
       return;
     }
   }
+  char savedPassword[65];
+  const char* savedPasswordPtr = nullptr;
+  if (storage.isKey("adminPass")) {
+    if (!storage.getString("adminPass", savedPassword, sizeof(savedPassword))) {
+      Serial.println("ERROR: could not read saved admin password");
+      return;
+    }
+    savedPasswordPtr = savedPassword;
+  }
+  portal.reset(new admin_portal::AdminPortal(
+      server, "Device settings", "Manage Wi-Fi", DEVICE_ADMIN_PASSWORD,
+      [](const char* password) {
+        return storage.putString("adminPass", password) == strlen(password);
+      }, savedPasswordPtr));
   ready = networkSettings.begin("my-device") &&
-          portal.add(networkSettings) && portal.begin();
+          portal->add(networkSettings) && portal->begin();
   if (!ready) Serial.println("ERROR: could not start administration");
 }
 
 void loop() {
   if (ready) {
-    portal.poll();
+    portal->poll();
     networkSettings.poll();
   }
   delay(10);
@@ -71,7 +90,18 @@ void loop() {
 
 Keep the server, portal, network list, network extension and any captured
 handler dependencies alive while serving requests. Title, description and AP
-name strings must also remain alive. The persistence callback must return true
+name strings must also remain alive. The password is copied by the constructor.
+Supply a unique default password for each device through a secure provisioning
+mechanism, not a shared password committed to source control. Load a previously
+saved password and pass it as the final constructor argument; pass `nullptr`
+only when no password has been saved. A read error must stop setup rather than
+fall back to the default. The password persistence callback must return true
+only after saving the replacement durably; a failure leaves the old password
+active. Passwords must be 8–64 printable ASCII characters. Invalid passwords or
+a missing callback cause `portal.begin()` to fail. The user can change the
+password in the Admin password tab; the username is always `admin`.
+
+The network persistence callback must return true
 only after durable storage succeeds; the module then updates the in-memory list.
 The blocked callback prevents network mutations during competing operations,
 such as firmware uploads. Status/progress callbacks can update a screen or log.
@@ -160,8 +190,8 @@ the tab again. Tab order follows registration order.
 
 IDs allow lowercase letters, digits and hyphens. Tabs need registered GET
 routes for both page and script. Duplicate tab IDs or overlapping routes
-invalidate registration; check every `add` return value. The core reserves
-`/`, `/portal.css`, `/portal.js` and `/api/portal/tabs`.
+invalidate registration; check every `add` return value. The core reserves `/`, `/portal.css`, `/portal.js`, `/api/portal/tabs`,
+`/pages/admin`, `/scripts/admin.js`, `/api/admin/password` and tab ID `admin`.
 
 Base network routes are `/pages/networks`, `/scripts/networks.js`,
 `GET /api/networks`, `POST /save`, `POST /wifi`, `GET /status`,
@@ -171,8 +201,23 @@ The manifest at `/api/portal/tabs` supplies title, description and each tab's
 
 ## Security
 
-This module intentionally has no admin password and uses HTTP. Run it only
-in an explicit admin mode on trusted networks. Anyone with network access can
-change Wi-Fi settings; project extensions may grant additional capabilities,
-including firmware upload. Wi-Fi passwords are stored by your persistence
-callback, so choose appropriate storage protection for your project.
+The portal uses HTTP Basic authentication for all routes registered through
+`PortalRegistry`, including firmware upload callbacks. Routes registered
+directly on `WebServer` are not protected by the portal. HTTP does not encrypt
+credentials or settings, and Basic authentication does not protect against
+cross-site request forgery. Run only in explicit admin mode on a trusted,
+isolated network; do not expose the portal to the internet. Admin and Wi-Fi
+passwords are stored by the consumer's persistence callbacks: protect storage
+appropriately, do not log secrets, and protect any default password used for
+provisioning. Project extensions may grant additional capabilities, including
+firmware upload.
+
+## Host tests
+
+With a C++11 compiler, the authentication and password-change tests can run
+without an ESP32:
+
+```powershell
+g++ -std=c++11 -I tests\stubs -I src tests\admin_auth_test.cpp src\admin_portal_core.cpp -o admin_auth_test.exe
+.\admin_auth_test.exe
+```

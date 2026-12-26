@@ -22,6 +22,8 @@ def embed_portal_assets(library, build):
         ("kPortalIndex", "index.html", "text/html; charset=utf-8"),
         ("kPortalCss", "portal.css", "text/css; charset=utf-8"),
         ("kPortalJs", "portal.js", "application/javascript; charset=utf-8"),
+        ("kAdminPage", "admin.html", "text/html; charset=utf-8"),
+        ("kAdminScript", "admin.js", "application/javascript; charset=utf-8"),
         ("kNetworksPage", "networks.html", "text/html; charset=utf-8"),
         ("kNetworksScript", "networks.js", "application/javascript; charset=utf-8"),
         ("kFirmwarePage", "firmware.html", "text/html; charset=utf-8"),

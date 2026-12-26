@@ -1,0 +1,19 @@
+<div class="grid">
+  <section class="card wide">
+    <h2>Admin password</h2>
+    <p class="hint">The username is always admin. Use 8-64 printable ASCII characters.</p>
+    <form id="admin-password-form">
+      <label>Current password
+        <input name="currentPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <label>New password
+        <input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="64" required>
+      </label>
+      <label>Confirm new password
+        <input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="64" required>
+      </label>
+      <button type="submit">Update password</button>
+      <p id="admin-password-message" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</div>
