@@ -15,9 +15,15 @@
     p { line-height: 1.5; }
     .hint { color: #62728a; font-size: .88rem; margin: .35rem 0 1rem; }
     label { display: block; margin-top: .9rem; font-size: .87rem; font-weight: 650; }
-    input, select { display: block; width: 100%; margin-top: .35rem; padding: .7rem .75rem; border: 1px solid #cbd6e4; border-radius: .55rem; background: #fff; color: inherit; font: inherit; }
-    input:focus, select:focus, button:focus-visible { outline: 3px solid #8cc4ff; outline-offset: 2px; }
-    input[type=checkbox] { width: auto; margin: 0; accent-color: #2563eb; }
+    input, select, textarea { display: block; width: min(100%, 24rem); margin-top: .35rem; padding: .7rem .75rem; border: 1px solid #cbd6e4; border-radius: .55rem; background: #fff; color: inherit; font: inherit; }
+    input[type=number] { width: min(100%, 9rem); }
+    input[type=color] { width: 4.5rem; height: 2.8rem; padding: .25rem; }
+    input[type=file] { width: min(100%, 32rem); }
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 1rem; }
+    .settings-group { margin: 1.25rem 0; padding: 1rem; border: 1px solid #e1e8f1; border-radius: .7rem; }
+    .settings-group > h3 { margin: 0; font-size: 1rem; }
+    input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid #8cc4ff; outline-offset: 2px; }
+    input[type=checkbox] { display: inline-block; width: auto; margin: 0; accent-color: #2563eb; }
     .check { display: flex; align-items: center; gap: .55rem; font-weight: 500; }
     button { border: 0; border-radius: .55rem; background: #2563eb; color: #fff; padding: .7rem 1rem; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
     button:hover { background: #1d4ed8; }
@@ -35,6 +41,7 @@
     .actions button { padding: .48rem .7rem; font-size: .8rem; }
     .wifi-editor { margin-top: 1.2rem; padding: 1rem; border-radius: .7rem; background: #f7f9fc; }
     .wifi-editor h3 { margin: 0; font-size: 1rem; }
+    #static-ip:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 1rem; }
     .status { color: #37577c; font-size: .87rem; min-height: 1.3em; margin: .7rem 0 0; overflow-wrap: anywhere; }
     .footer { margin-top: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     [hidden] { display: none !important; }

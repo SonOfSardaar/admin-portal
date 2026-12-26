@@ -217,6 +217,10 @@ lazily and remain mounted across tab changes, preserving form state. Throw
 initialization errors so the shell reports them and allows retry by selecting
 the tab again. Tab order follows registration order.
 
+Portal controls use compact maximum widths rather than filling the whole
+panel. Wrap related fields in a `.fields` element for a responsive grid, and
+use `.settings-group` to visually separate forms by purpose.
+
 IDs allow lowercase letters, digits and hyphens. Tabs need registered GET
 routes for both page and script. Duplicate tab IDs or overlapping routes
 invalidate registration; check every `add` return value. The core reserves `/`,
